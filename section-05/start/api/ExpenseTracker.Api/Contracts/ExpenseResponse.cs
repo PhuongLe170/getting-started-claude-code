@@ -5,4 +5,5 @@ public sealed record ExpenseResponse(
     decimal Amount,
     string Description,
     DateOnly Date,
+    string Currency,
     DateTimeOffset CreatedAt);

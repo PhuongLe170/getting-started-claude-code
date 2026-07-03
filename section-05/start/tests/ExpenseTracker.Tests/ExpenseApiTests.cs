@@ -76,4 +76,62 @@ public sealed class ExpenseApiTests(PostgresApiFactory factory)
         var errors = problem.GetProperty("errors");
         Assert.True(errors.TryGetProperty("Description", out _));
     }
+
+    [Fact]
+    public async Task Should_return_400_problem_details_when_currency_is_not_in_allowed_set()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = factory.CreateClient();
+        var payload = new CreateExpenseRequest(
+            Amount: 9.99m,
+            Description: "Taxi",
+            Date: new DateOnly(2026, 3, 10),
+            Currency: "XYZ");
+
+        var response = await client.PostAsJsonAsync("/api/expenses", payload, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, ct);
+        var errors = problem.GetProperty("errors");
+        Assert.True(errors.TryGetProperty("Currency", out _));
+    }
+
+    [Fact]
+    public async Task Should_default_currency_to_eur_when_currency_is_omitted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = factory.CreateClient();
+        var payload = new CreateExpenseRequest(
+            Amount: 12.50m,
+            Description: "Coffee",
+            Date: new DateOnly(2026, 3, 11));
+
+        var response = await client.PostAsJsonAsync("/api/expenses", payload, ct);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<ExpenseResponse>(JsonOptions, ct);
+        Assert.NotNull(created);
+        Assert.Equal("EUR", created.Currency);
+    }
+
+    [Fact]
+    public async Task Should_persist_explicit_valid_currency_when_provided()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = factory.CreateClient();
+        var payload = new CreateExpenseRequest(
+            Amount: 20m,
+            Description: "Hotel",
+            Date: new DateOnly(2026, 3, 12),
+            Currency: "USD");
+
+        var response = await client.PostAsJsonAsync("/api/expenses", payload, ct);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<ExpenseResponse>(JsonOptions, ct);
+        Assert.NotNull(created);
+        Assert.Equal("USD", created.Currency);
+    }
 }
