@@ -23,6 +23,10 @@ public sealed class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options)
         expense.Property(e => e.Date)
             .IsRequired();
 
+        expense.Property(e => e.Currency)
+            .IsRequired()
+            .HasMaxLength(3);
+
         expense.Property(e => e.CreatedAt)
             .HasDefaultValueSql("(now() at time zone 'utc')");
 

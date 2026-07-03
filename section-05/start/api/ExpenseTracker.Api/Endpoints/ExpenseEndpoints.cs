@@ -7,6 +7,9 @@ namespace ExpenseTracker.Api.Endpoints;
 
 public static class ExpenseEndpoints
 {
+    private static readonly HashSet<string> AllowedCurrencies = ["EUR", "USD", "GBP"];
+    private static readonly string[] InvalidCurrencyError = [$"Currency must be one of: {string.Join(", ", AllowedCurrencies)}."];
+
     public static IEndpointRouteBuilder MapExpenseEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/expenses");
@@ -26,7 +29,7 @@ public static class ExpenseEndpoints
         var expense = await db.Expenses
             .AsNoTracking()
             .Where(e => e.Id == id)
-            .Select(e => new ExpenseResponse(e.Id, e.Amount, e.Description, e.Date, e.CreatedAt))
+            .Select(e => new ExpenseResponse(e.Id, e.Amount, e.Description, e.Date, e.Currency, e.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
         return expense is null ? Results.NotFound() : Results.Ok(expense);
@@ -58,6 +61,15 @@ public static class ExpenseEndpoints
             errors["Date"] = ["Date is required."];
         }
 
+        var currency = string.IsNullOrWhiteSpace(request.Currency)
+            ? "EUR"
+            : request.Currency.Trim().ToUpperInvariant();
+
+        if (!AllowedCurrencies.Contains(currency))
+        {
+            errors["Currency"] = InvalidCurrencyError;
+        }
+
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -68,6 +80,7 @@ public static class ExpenseEndpoints
             Amount = decimal.Round(request.Amount, 2, MidpointRounding.AwayFromZero),
             Description = request.Description!.Trim(),
             Date = request.Date,
+            Currency = currency,
         };
 
         db.Expenses.Add(expense);
@@ -86,12 +99,12 @@ public static class ExpenseEndpoints
             .AsNoTracking()
             .OrderByDescending(e => e.Date)
             .ThenByDescending(e => e.CreatedAt)
-            .Select(e => new ExpenseResponse(e.Id, e.Amount, e.Description, e.Date, e.CreatedAt))
+            .Select(e => new ExpenseResponse(e.Id, e.Amount, e.Description, e.Date, e.Currency, e.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return Results.Ok(expenses);
     }
 
     private static ExpenseResponse ToResponse(Expense e) =>
-        new(e.Id, e.Amount, e.Description, e.Date, e.CreatedAt);
+        new(e.Id, e.Amount, e.Description, e.Date, e.Currency, e.CreatedAt);
 }
